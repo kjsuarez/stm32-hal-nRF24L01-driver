@@ -5,40 +5,22 @@
  *      Author: kjsuarez
  */
 
+#include <nrf-driver/nrf_IT.h>
 #include "main.h"
-#include "nrf_control.h"
+#include "nrf_base.h"
 #include "fifo.h"
 
 extern SPI_HandleTypeDef hspi2;
 
+__IO ITStatus shortWait = RESET;
 enum SpiState nrf_spi_state = SPI_NONE;
 enum NsrfState nrf_state = STANDBY;
 enum NrfPrimRx prim_rx = OFF;
 enum SpiJobState nrf_spi_job = NO_JOB;
 
-uint8_t NrfStatusBuffer[1];
-uint8_t NrfConfigBuffer[1];
-uint8_t NrfTxDataBuffer[1];
-uint8_t NrfCommandBuffer[1];
-uint8_t NrfRxDataBuffer[1];
 uint8_t NrfFifoStatusBuffer[1];
 uint8_t NrfConfigStatusBuffer[1];
 uint8_t NrfObserveTransmitBuffer[1];
-
-NrfState nrfStateObj;
-
-
-//
-//void powerUp(){
-// if(SpiInUse == RESET){
-//	NrfCommandBuffer[0] = COMMAND_W_REG | REG_CONFIG;
-//	NrfTxDataBuffer[0] = 0x0A;
-//	DataToSend = SET;
-//
-//	nrfSpiCommand();
-// }
-//}
-//
 
 void nrfReceiverMode(Fifo *uartRadioFifo){
 	// When can you start receiver?

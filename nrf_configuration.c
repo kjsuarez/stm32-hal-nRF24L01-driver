@@ -1,5 +1,6 @@
+#include <nrf-driver/nrf_IT.h>
 #include "main.h"
-#include "nrf_control.h"
+#include "nrf_base.h"
 #include "nrf_configuration.h"
 #include <stdbool.h>
 

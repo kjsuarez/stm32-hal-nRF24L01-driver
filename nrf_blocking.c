@@ -1,47 +1,59 @@
+#include <nrf-driver/nrf_IT.h>
 #include "main.h"
-#include "nrf_control.h"
+#include "nrf_base.h"
+#include "nrf_configuration.h"
 #include "fifo.h"
+#include <stdbool.h>
 
-extern SPI_HandleTypeDef hspi2;
-
-extern uint8_t NrfStatusBuffer[1];
-extern uint8_t NrfConfigBuffer[1];
-extern uint8_t NrfTxDataBuffer[1];
-extern uint8_t NrfCommandBuffer[1];
-extern uint8_t NrfRxDataBuffer[1];
 extern uint8_t NrfFifoStatusBuffer[1];
 extern uint8_t NrfConfigStatusBuffer[1];
 extern uint8_t NrfObserveTransmitBuffer[1];
+extern NrfConfiguration nrf_configuration;
 
 // spiTxBlocking() and spiRxBlocking() are the most rudimentary functions here
 // they do not care about the state of the SPI which means they can step
 // on the toes of spi interrupts if used directly
-void spiTxBlocking(){
-	HAL_GPIO_WritePin(CSN_GPIO_Port, CSN_Pin, GPIO_PIN_RESET);
+void spiTxBlocking(bool with_data){
+	HAL_GPIO_WritePin(nrf_configuration.csn_port, nrf_configuration.csn_pin, GPIO_PIN_RESET);
 	HAL_SPI_TransmitReceive(
-		&hspi2,
+		nrf_configuration.spi_handle,
 		(uint8_t*)NrfCommandBuffer, (uint8_t*)NrfStatusBuffer,
 		1, HAL_MAX_DELAY
 	);
-	HAL_SPI_Transmit(&hspi2, (uint8_t*)NrfTxDataBuffer, 1, HAL_MAX_DELAY);
-	HAL_GPIO_WritePin(CSN_GPIO_Port, CSN_Pin, GPIO_PIN_SET);
+	if(with_data){
+		HAL_SPI_Transmit(nrf_configuration.spi_handle, (uint8_t*)NrfTxDataBuffer, 1, HAL_MAX_DELAY);
+	}
+	HAL_GPIO_WritePin(nrf_configuration.csn_port, nrf_configuration.csn_pin, GPIO_PIN_SET);
+	nrfStateObj.status = NrfStatusBuffer[0];
+}
+
+void spiTxNoDataBlocking(){
+	HAL_GPIO_WritePin(nrf_configuration.csn_port, nrf_configuration.csn_pin, GPIO_PIN_RESET);
+	HAL_SPI_TransmitReceive(
+		nrf_configuration.spi_handle,
+		(uint8_t*)NrfCommandBuffer, (uint8_t*)NrfStatusBuffer,
+		1, HAL_MAX_DELAY
+	);
+	HAL_GPIO_WritePin(nrf_configuration.csn_port, nrf_configuration.csn_pin, GPIO_PIN_SET);
 	nrfStateObj.status = NrfStatusBuffer[0];
 }
 
 void spiRxBlocking(){
-	HAL_GPIO_WritePin(CSN_GPIO_Port, CSN_Pin, GPIO_PIN_RESET);
+	HAL_GPIO_WritePin(nrf_configuration.csn_port, nrf_configuration.csn_pin, GPIO_PIN_RESET);
 	HAL_SPI_TransmitReceive(
-		&hspi2,
+		nrf_configuration.spi_handle,
 		(uint8_t*)NrfCommandBuffer, (uint8_t*)NrfStatusBuffer,
 		1, HAL_MAX_DELAY
 	);
-	HAL_SPI_Receive(&hspi2, (uint8_t*)NrfRxDataBuffer, 1, HAL_MAX_DELAY);
-	HAL_GPIO_WritePin(CSN_GPIO_Port, CSN_Pin, GPIO_PIN_SET);
+	HAL_SPI_Receive(nrf_configuration.spi_handle, (uint8_t*)NrfRxDataBuffer, 1, HAL_MAX_DELAY);
+	HAL_GPIO_WritePin(nrf_configuration.csn_port, nrf_configuration.csn_pin, GPIO_PIN_SET);
 }
 
 
+//******
 // nrfCommandBlocking and nrfReadRegisterBlocking are wrappers around
 // spiTxBlocking() and spiRxBlocking() that should play nice with spi interrupts
+//******
 void nrfCommandBlocking(char command, char data){
 	while(!spiIsSafe()){;}
 	nrf_spi_state = SPI_COMMAND;
@@ -49,7 +61,7 @@ void nrfCommandBlocking(char command, char data){
 
 	NrfCommandBuffer[0] = command;
 	NrfTxDataBuffer[0] = data;
-	spiTxBlocking();
+	spiTxBlocking(true);
 
 	nrf_spi_state = SPI_NONE;
 	nrf_spi_job = NO_JOB;
@@ -92,26 +104,16 @@ void nrfWriteConfigBlocking(char dataByte){
 }
 
 void nrfFlushFifoBlocking(){
+	while(!spiIsSafe()){;}
 	nrf_spi_state = SPI_COMMAND;
 	nrf_spi_job = TX_JOB;
 
 	NrfCommandBuffer[0] = COMMAND_FLUSH_TX;
-	HAL_GPIO_WritePin(CSN_GPIO_Port, CSN_Pin, GPIO_PIN_RESET);
-	HAL_SPI_TransmitReceive(
-		&hspi2,
-		(uint8_t*)NrfCommandBuffer, (uint8_t*)NrfStatusBuffer,
-		1, HAL_MAX_DELAY
-	);
-	HAL_GPIO_WritePin(CSN_GPIO_Port, CSN_Pin, GPIO_PIN_SET);
+	spiTxBlocking(false);
 
 	NrfCommandBuffer[0] = COMMAND_FLUSH_RX;
-		HAL_GPIO_WritePin(CSN_GPIO_Port, CSN_Pin, GPIO_PIN_RESET);
-		HAL_SPI_TransmitReceive(
-			&hspi2,
-			(uint8_t*)NrfCommandBuffer, (uint8_t*)NrfStatusBuffer,
-			1, HAL_MAX_DELAY
-		);
-		HAL_GPIO_WritePin(CSN_GPIO_Port, CSN_Pin, GPIO_PIN_SET);
+	spiTxBlocking(false);
+
 	nrf_spi_state = SPI_NONE;
 	nrf_spi_job = NO_JOB;
 }
@@ -129,16 +131,15 @@ void nrfTransmitterConfigBlocking(){
 }
 
 void nrfNoOpBlocking(){
-	if(spiIsSafe() ){
-		NrfCommandBuffer[0] = 0xFF;
-		HAL_GPIO_WritePin(CSN_GPIO_Port, CSN_Pin, GPIO_PIN_RESET);
-		HAL_SPI_TransmitReceive(
-			&hspi2,
-			(uint8_t*)NrfCommandBuffer, (uint8_t*)NrfStatusBuffer,
-			1, HAL_MAX_DELAY
-		);
-		HAL_GPIO_WritePin(CSN_GPIO_Port, CSN_Pin, GPIO_PIN_SET);
-	}
+	while(!spiIsSafe()){;}
+	nrf_spi_state = SPI_COMMAND;
+	nrf_spi_job = TX_JOB;
+
+	NrfCommandBuffer[0] = 0xFF;
+	spiTxBlocking(false);
+
+	nrf_spi_state = SPI_NONE;
+	nrf_spi_job = NO_JOB;
 }
 
 void nrfFifoStatusBlocking(){
@@ -148,13 +149,11 @@ void nrfFifoStatusBlocking(){
 
 void transmitPacket(){
 	if(nrf_state == TRANSMIT && spiIsSafe()){
-		HAL_GPIO_WritePin(CE_GPIO_Port, CE_Pin, GPIO_PIN_SET);
+		HAL_GPIO_WritePin(nrf_configuration.ce_port, nrf_configuration.ce_pin, GPIO_PIN_SET);
 		// wait at least 10µ seconds
 		shortWait = SET;
-		while(shortWait == SET){
-			;
-		}
-		HAL_GPIO_WritePin(CE_GPIO_Port, CE_Pin, GPIO_PIN_RESET);
+		while(shortWait == SET){;}
+		HAL_GPIO_WritePin(nrf_configuration.ce_port, nrf_configuration.ce_pin, GPIO_PIN_RESET);
 		nrf_state = AWAIT_ACK;
 	}
 }
@@ -162,13 +161,13 @@ void transmitPacket(){
 void transmitPacketNoAck(){
 	if(nrf_state == TRANSMIT && spiIsSafe()){
 
-		HAL_GPIO_WritePin(CE_GPIO_Port, CE_Pin, GPIO_PIN_SET);
+		HAL_GPIO_WritePin(nrf_configuration.ce_port, nrf_configuration.ce_pin, GPIO_PIN_SET);
 		// wait at least 10µ seconds
 		shortWait = SET;
 		while(shortWait == SET){
 			;
 		}
-		HAL_GPIO_WritePin(CE_GPIO_Port, CE_Pin, GPIO_PIN_RESET);
+		HAL_GPIO_WritePin(nrf_configuration.ce_port, nrf_configuration.ce_pin, GPIO_PIN_RESET);
 		nrf_state = PRETRANSMIT;
 
 	}
@@ -191,7 +190,7 @@ void nrfSetPayloadSizeBlocking(){
 void nrfReceiverSetupBlocking(){
 	nrfReceiverConfigBlocking();
 	nrfSetPayloadSizeBlocking();
-	HAL_GPIO_WritePin(CE_GPIO_Port, CE_Pin, GPIO_PIN_SET);
+	HAL_GPIO_WritePin(nrf_configuration.ce_port, nrf_configuration.ce_pin, GPIO_PIN_SET);
 	nrf_state = LISTENING;
 	HAL_Delay(1); // should be using a shorter timer but this will do for now
 }
@@ -199,9 +198,6 @@ void nrfReceiverSetupBlocking(){
 void nrfTransmitterSetupBlocking(){
 	nrfTransmitterConfigBlocking();
 	nrfSetPayloadSizeBlocking();
-//	HAL_GPIO_WritePin(CE_GPIO_Port, CE_Pin, GPIO_PIN_SET);
-//	nrf_state = LISTENING;
-//	HAL_Delay(1); // should be using a shorter timer but this will do for now
 }
 
 

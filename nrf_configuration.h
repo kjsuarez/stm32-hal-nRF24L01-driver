@@ -22,7 +22,20 @@ enum recieveAck {
 };
 
 typedef struct nrfConfiguration {
+	// The SPI interface connected to the NRF
 	SPI_HandleTypeDef *spi_handle;
+
+	// Chip Select Not GPIO pin
+	GPIO_TypeDef *csn_port;
+	uint16_t csn_pin;
+
+	// Chip Enable GPIO pin
+	GPIO_TypeDef *ce_port;
+	uint16_t ce_pin;
+
+	//Timer for startup and changing states
+	TIM_TypeDef *settling_timer;
+
 	int transmition_mode;
 	int send_ack;
 	int recieve_ack;

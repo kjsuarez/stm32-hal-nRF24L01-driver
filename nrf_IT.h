@@ -107,29 +107,6 @@
  };
  extern enum SpiJobState nrf_spi_job;
  
- //extern __IO ITStatus SpiInUse;
- //extern __IO ITStatus DataToSend;
- //extern __IO ITStatus CommandInProgress;
- //extern __IO ITStatus DataTxInProgress;
- //extern __IO ITStatus DataRxInProgress;
- 
- extern uint8_t spiWriteBuffer[1];
- extern uint8_t spiStatusReadBuffer[1];
- extern uint8_t spiDataReadBuffer[1];
- 
- extern __IO ITStatus shortWait;
- 
- typedef struct nrfState {
-     char status;
-     char config;
-     char fifoStatus;
-     char autoAck;
-     char observeTx;
-     char setupRetransmit;
- } NrfState;
-
- extern NrfState nrfStateObj;
-
 
  #endif /* SRC_NRF_CONTROL_H_ */
  
