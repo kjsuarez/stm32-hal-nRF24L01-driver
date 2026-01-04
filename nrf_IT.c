@@ -71,6 +71,7 @@ void nrfSpiCommand(){
 }
 
 void nrfSpiData(){
+
 	if(nrf_spi_state == SPI_POST_COMMAND && nrf_spi_job == RX_JOB){
 		nrf_spi_state = SPI_RX;
 		HAL_SPI_Receive_IT(&hspi2, (uint8_t*)NrfRxDataBuffer, 1);
@@ -95,6 +96,7 @@ void nrfPullMessage(){
 
 void nrfCleanUpMessage(Fifo *radioUartFifo){
 	if(nrf_state == GETTING_MESSAGE && spiIsSafe()){
+		HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
 		fifoPush(radioUartFifo, NrfRxDataBuffer[0]);
 		nrf_state = LISTENING;
 		clearIrq();
