@@ -8,6 +8,7 @@
  #ifndef SRC_NRF_CONTROL_H_
  #define SRC_NRF_CONTROL_H_
  
+ #include "main.h"
  #include "fifo.h"
  #define COMMAND_W_REG 0x20
  #define COMMAND_R_REG 0x00
@@ -69,6 +70,10 @@
  
  void fifoToUart(Fifo *radioUartBuffer);
  
+ void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi2);
+ void HAL_SPI_RxCpltCallback(SPI_HandleTypeDef *hspi2);
+ void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi2);
+
  enum NrfPrimRx {
 	 OFF,
 	 ON

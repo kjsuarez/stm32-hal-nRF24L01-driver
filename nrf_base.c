@@ -8,3 +8,6 @@ uint8_t NrfRxDataBuffer[1];
 
 NrfState nrfStateObj;
 
+int spiInterruptSafe(){
+	return HAL_GPIO_ReadPin(nrf_configuration.csn_port, nrf_configuration.csn_pin) == GPIO_PIN_SET;
+}

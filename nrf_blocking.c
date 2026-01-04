@@ -1,14 +1,13 @@
 #include <nrf-driver/nrf_IT.h>
 #include "main.h"
 #include "nrf_base.h"
-#include "nrf_configuration.h"
 #include "fifo.h"
 #include <stdbool.h>
 
 extern uint8_t NrfFifoStatusBuffer[1];
 extern uint8_t NrfConfigStatusBuffer[1];
 extern uint8_t NrfObserveTransmitBuffer[1];
-extern NrfConfiguration nrf_configuration;
+
 
 // spiTxBlocking() and spiRxBlocking() are the most rudimentary functions here
 // they do not care about the state of the SPI which means they can step
@@ -55,29 +54,31 @@ void spiRxBlocking(){
 // spiTxBlocking() and spiRxBlocking() that should play nice with spi interrupts
 //******
 void nrfCommandBlocking(char command, char data){
-	while(!spiIsSafe()){;}
-	nrf_spi_state = SPI_COMMAND;
-	nrf_spi_job = TX_JOB;
+	if(spiIsSafe()){
+		nrf_spi_state = SPI_COMMAND;
+		nrf_spi_job = TX_JOB;
 
-	NrfCommandBuffer[0] = command;
-	NrfTxDataBuffer[0] = data;
-	spiTxBlocking(true);
+		NrfCommandBuffer[0] = command;
+		NrfTxDataBuffer[0] = data;
+		spiTxBlocking(true);
 
-	nrf_spi_state = SPI_NONE;
-	nrf_spi_job = NO_JOB;
+		nrf_spi_state = SPI_NONE;
+		nrf_spi_job = NO_JOB;
+	}
 }
 
 void nrfReadRegisterBlocking(char register_addr){
-	while(!spiIsSafe()){;}
-	nrf_spi_state = SPI_RX;
-	nrf_spi_job = RX_JOB;
+	if(spiIsSafe()){
+		nrf_spi_state = SPI_RX;
+		nrf_spi_job = RX_JOB;
 
-	NrfCommandBuffer[0] = COMMAND_R_REG | register_addr;
-	spiRxBlocking();
-	nrfStateObj.status = NrfStatusBuffer[0];
+		NrfCommandBuffer[0] = COMMAND_R_REG | register_addr;
+		spiRxBlocking();
+		nrfStateObj.status = NrfStatusBuffer[0];
 
-	nrf_spi_state = SPI_NONE;
-	nrf_spi_job = NO_JOB;
+		nrf_spi_state = SPI_NONE;
+		nrf_spi_job = NO_JOB;
+	}
 }
 
 
@@ -104,18 +105,19 @@ void nrfWriteConfigBlocking(char dataByte){
 }
 
 void nrfFlushFifoBlocking(){
-	while(!spiIsSafe()){;}
-	nrf_spi_state = SPI_COMMAND;
-	nrf_spi_job = TX_JOB;
+	if(spiIsSafe()){
+		nrf_spi_state = SPI_COMMAND;
+		nrf_spi_job = TX_JOB;
 
-	NrfCommandBuffer[0] = COMMAND_FLUSH_TX;
-	spiTxBlocking(false);
+		NrfCommandBuffer[0] = COMMAND_FLUSH_TX;
+		spiTxBlocking(false);
 
-	NrfCommandBuffer[0] = COMMAND_FLUSH_RX;
-	spiTxBlocking(false);
+		NrfCommandBuffer[0] = COMMAND_FLUSH_RX;
+		spiTxBlocking(false);
 
-	nrf_spi_state = SPI_NONE;
-	nrf_spi_job = NO_JOB;
+		nrf_spi_state = SPI_NONE;
+		nrf_spi_job = NO_JOB;
+	}
 }
 
 void nrfReceiverConfigBlocking(){
@@ -131,15 +133,16 @@ void nrfTransmitterConfigBlocking(){
 }
 
 void nrfNoOpBlocking(){
-	while(!spiIsSafe()){;}
-	nrf_spi_state = SPI_COMMAND;
-	nrf_spi_job = TX_JOB;
+	if(spiIsSafe()){
+		nrf_spi_state = SPI_COMMAND;
+		nrf_spi_job = TX_JOB;
 
-	NrfCommandBuffer[0] = 0xFF;
-	spiTxBlocking(false);
+		NrfCommandBuffer[0] = 0xFF;
+		spiTxBlocking(false);
 
-	nrf_spi_state = SPI_NONE;
-	nrf_spi_job = NO_JOB;
+		nrf_spi_state = SPI_NONE;
+		nrf_spi_job = NO_JOB;
+	}
 }
 
 void nrfFifoStatusBlocking(){
