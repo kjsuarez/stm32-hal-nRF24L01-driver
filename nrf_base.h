@@ -12,6 +12,43 @@
 
  int spiInterruptSafe();
 
+ enum NrfPrimRx {
+	 OFF,
+	 ON
+ };
+ extern enum NrfPrimRx prim_rx;
+
+ enum NsrfState {
+	 STANDBY,
+	 PRELISTENING,
+	 LISTENING, //PRIM_RX = 1 CE = 1
+	 MESSAGE_INTERCEPTED, //PRIM_RX = 1 CE = 1
+	 GETTING_MESSAGE, //PRIM_RX = 1 //PRIM_RX = 1
+	 PRETRANSMIT,
+	 TRANSMIT,
+	 AWAIT_ACK,
+	 ACK_RECEIVED,
+	 POST_ACK
+ };
+ extern enum NsrfState nrf_state;
+
+ enum SpiState {
+	 SPI_NONE,
+	 SPI_COMMAND,
+	 SPI_AWAIT_COMMAND,
+	 SPI_POST_COMMAND,
+	 SPI_RX,
+	 SPI_TX
+ };
+ extern enum SpiState nrf_spi_state;
+
+ enum SpiJobState {
+	 NO_JOB,
+	 RX_JOB,
+	 TX_JOB
+ };
+ extern enum SpiJobState nrf_spi_job;
+
  typedef struct nrfState {
 	 // each of these correspond to nrf24L01 registers
      char status;          // 0x07
@@ -31,6 +68,10 @@
      uint8_t rxDataBufferIT[1];
      uint8_t txDataBuffer[1];
      uint8_t txDataBufferIT[1];
+
+     // NRF interrupt state
+     int spi_state;
+     int task_state;
  } NrfState;
 
  extern NrfState nrfStateObj;

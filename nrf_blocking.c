@@ -55,29 +55,18 @@ void spiRxBlocking(){
 //******
 void nrfCommandBlocking(char command, char data){
 	if(spiIsSafe()){
-		nrf_spi_state = SPI_COMMAND;
-		nrf_spi_job = TX_JOB;
-
 		NrfCommandBuffer[0] = command;
 		NrfTxDataBuffer[0] = data;
 		spiTxBlocking(true);
-
-		nrf_spi_state = SPI_NONE;
-		nrf_spi_job = NO_JOB;
 	}
 }
 
 void nrfReadRegisterBlocking(char register_addr){
+//	while(!spiInterruptSafe()){;}
 	if(spiIsSafe()){
-		nrf_spi_state = SPI_RX;
-		nrf_spi_job = RX_JOB;
-
 		NrfCommandBuffer[0] = COMMAND_R_REG | register_addr;
 		spiRxBlocking();
 		nrfStateObj.status = NrfStatusBuffer[0];
-
-		nrf_spi_state = SPI_NONE;
-		nrf_spi_job = NO_JOB;
 	}
 }
 
@@ -106,17 +95,11 @@ void nrfWriteConfigBlocking(char dataByte){
 
 void nrfFlushFifoBlocking(){
 	if(spiIsSafe()){
-		nrf_spi_state = SPI_COMMAND;
-		nrf_spi_job = TX_JOB;
-
 		NrfCommandBuffer[0] = COMMAND_FLUSH_TX;
 		spiTxBlocking(false);
 
 		NrfCommandBuffer[0] = COMMAND_FLUSH_RX;
 		spiTxBlocking(false);
-
-		nrf_spi_state = SPI_NONE;
-		nrf_spi_job = NO_JOB;
 	}
 }
 
@@ -134,14 +117,8 @@ void nrfTransmitterConfigBlocking(){
 
 void nrfNoOpBlocking(){
 	if(spiIsSafe()){
-		nrf_spi_state = SPI_COMMAND;
-		nrf_spi_job = TX_JOB;
-
 		NrfCommandBuffer[0] = 0xFF;
 		spiTxBlocking(false);
-
-		nrf_spi_state = SPI_NONE;
-		nrf_spi_job = NO_JOB;
 	}
 }
 
@@ -151,18 +128,18 @@ void nrfFifoStatusBlocking(){
 }
 
 void transmitPacket(){
-	if(nrf_state == TRANSMIT && spiIsSafe()){
+	if(nrfStateObj.task_state == TRANSMIT && spiIsSafe()){
 		HAL_GPIO_WritePin(nrf_configuration.ce_port, nrf_configuration.ce_pin, GPIO_PIN_SET);
 		// wait at least 10µ seconds
 		shortWait = SET;
 		while(shortWait == SET){;}
 		HAL_GPIO_WritePin(nrf_configuration.ce_port, nrf_configuration.ce_pin, GPIO_PIN_RESET);
-		nrf_state = AWAIT_ACK;
+		nrfStateObj.task_state = AWAIT_ACK;
 	}
 }
 
 void transmitPacketNoAck(){
-	if(nrf_state == TRANSMIT && spiIsSafe()){
+	if(nrfStateObj.task_state == TRANSMIT && spiIsSafe()){
 
 		HAL_GPIO_WritePin(nrf_configuration.ce_port, nrf_configuration.ce_pin, GPIO_PIN_SET);
 		// wait at least 10µ seconds
@@ -171,13 +148,13 @@ void transmitPacketNoAck(){
 			;
 		}
 		HAL_GPIO_WritePin(nrf_configuration.ce_port, nrf_configuration.ce_pin, GPIO_PIN_RESET);
-		nrf_state = PRETRANSMIT;
+		nrfStateObj.task_state = PRETRANSMIT;
 
 	}
 }
 
 void loadTransmitterPayloadBlocking(Fifo *uartRadioFifo){
-	if(uartRadioFifo->first != 0 && nrf_state == PRETRANSMIT){
+	if(uartRadioFifo->first != 0 && nrfStateObj.task_state == PRETRANSMIT){
 		nrfCommandBlocking(COMMAND_W_TX_PAYLOAD, fifoPop(uartRadioFifo));
 	}
 }
@@ -194,7 +171,7 @@ void nrfReceiverSetupBlocking(){
 	nrfReceiverConfigBlocking();
 	nrfSetPayloadSizeBlocking();
 	HAL_GPIO_WritePin(nrf_configuration.ce_port, nrf_configuration.ce_pin, GPIO_PIN_SET);
-	nrf_state = LISTENING;
+	nrfStateObj.task_state = LISTENING;
 	HAL_Delay(1); // should be using a shorter timer but this will do for now
 }
 
